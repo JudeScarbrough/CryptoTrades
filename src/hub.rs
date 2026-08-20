@@ -1,10 +1,9 @@
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::json;
 use tokio::sync::broadcast;
 
-/// Fan-out hub: each upstream event is serialized once and broadcast to clients.
+/// Fan-out hub: each L1 book update is serialized once and broadcast to clients.
 pub struct Hub {
     tx: broadcast::Sender<Arc<str>>,
 }
@@ -19,46 +18,14 @@ impl Hub {
         self.tx.subscribe()
     }
 
-    pub fn trade(&self, exch: &str, market: &str, signed_btc: f64) {
-        self.emit(json!({
-            "timestamp": now_ms(),
+    /// Spot L1 book: exchange name + best bid/ask only.
+    pub fn book(&self, exch: &str, bid: f64, ask: f64) {
+        let text = json!({
             "exch": exch,
-            "market": market,
-            "type": "trade",
-            "value": signed_btc,
-        }));
-    }
-
-    pub fn book(&self, exch: &str, market: &str, bid: f64, ask: f64) {
-        self.emit(json!({
-            "timestamp": now_ms(),
-            "exch": exch,
-            "market": market,
-            "type": "book",
-            "value": { "bid": bid, "ask": ask },
-        }));
-    }
-
-    fn emit(&self, value: serde_json::Value) {
-        let text = value.to_string();
+            "bid": bid,
+            "ask": ask,
+        })
+        .to_string();
         let _ = self.tx.send(Arc::from(text));
-    }
-}
-
-#[inline]
-pub fn now_ms() -> u64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64
-}
-
-/// Apply taker side: buy adds qty, sell subtracts qty.
-#[inline]
-pub fn signed_qty(qty_btc: f64, is_buy: bool) -> f64 {
-    if is_buy {
-        qty_btc
-    } else {
-        -qty_btc
     }
 }

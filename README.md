@@ -1,39 +1,26 @@
-# Trade + L1 book WebSocket server
+# Spot L1 book WebSocket server
 
-Streams **every** BTC trade and best bid/ask update from connected exchanges to
-WebSocket clients. Each outbound message carries **only** this server's receive
-timestamp (no exchange timestamps).
+Streams **spot** best bid/ask updates from connected exchanges to WebSocket
+clients. No trades. No timestamps in the payload.
 
 ## Client payload
 
-Trade:
-
 ```json
-{"timestamp":1710000000123,"exch":"binance","market":"spot","type":"trade","value":0.12}
+{"exch":"binance","bid":65000.1,"ask":65000.2}
 ```
 
-Book (L1):
+- `exch` — `binance` | `bybit` | `okx` | `bitget` | `kucoin`
+- `bid` / `ask` — best prices
 
-```json
-{"timestamp":1710000000124,"exch":"binance","market":"perps","type":"book","value":{"bid":65000.1,"ask":65000.2}}
-```
+## Feeds (spot only)
 
-- `timestamp` — server wall-clock ms since epoch when the event was handled
-- `exch` — `binance` | `bybit` | `okx` | `gate` | `bitget` | `kucoin`
-- `market` — `spot` | `perps`
-- `type` — `trade` | `book`
-- `value` — signed BTC size for trades (buy +, sell −), or `{bid, ask}` prices for books
-
-## Feeds
-
-| Exchange | Markets | Trade stream | L1 book stream |
-|----------|---------|--------------|----------------|
-| Binance | spot, perps | `aggTrade` | `bookTicker` |
-| Bybit | spot, perps | `publicTrade` | `orderbook.1` |
-| OKX | spot, perps | `trades` | `bbo-tbt` |
-| Bitget | spot, perps | `publicTrade` | `books1` |
-| Gate | perps only | `futures.trades` | `futures.order_book` L1 `interval=0` |
-| KuCoin | spot, perps | UTA `trade` | UTA `ticker` BBO |
+| Exchange | L1 stream |
+|----------|-----------|
+| Binance | `bookTicker` |
+| Bybit | `orderbook.1` |
+| OKX | `bbo-tbt` |
+| Bitget | `books1` |
+| KuCoin | UTA `ticker` BBO |
 
 ## Run
 
@@ -56,3 +43,15 @@ Override bind: `BIND=127.0.0.1:8765 cargo run --release`
 4. Connect: `ws://<ec2-public-ip>:8765`
 
 For production, terminate TLS (WSS) in front with nginx/Caddy.
+
+## Record client
+
+From the parent `taker` tree (or copy `record.py` next to the binary):
+
+```bash
+pip install websockets
+python record.py
+```
+
+Connects to the server and appends under `server_data/{exch}_book.jsonl`
+(local receive time stamped by the recorder). Files flush every 30 seconds.

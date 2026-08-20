@@ -14,8 +14,7 @@ async fn main() {
         .init();
 
     let bind = std::env::var("BIND").unwrap_or_else(|_| "0.0.0.0:8765".to_string());
-    // Large buffer: many venues push trades + L1 books at high rate.
-    let hub = Arc::new(hub::Hub::new(65_536));
+    let hub = Arc::new(hub::Hub::new(16_384));
 
     feeds::spawn_all(Arc::clone(&hub));
 
