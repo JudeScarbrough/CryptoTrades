@@ -1,10 +1,26 @@
 use std::sync::Arc;
 
 use futures_util::{SinkExt, StreamExt};
+use serde_json::{json, Value};
 use tokio::sync::broadcast;
 use tokio_tungstenite::tungstenite::Message;
 
 use crate::hub::Hub;
+
+/// If `text` is an app-level ping, return the pong payload to send back.
+/// Supports plain `"ping"` and JSON `{"type":"ping", ...}` (other fields echoed).
+fn app_pong(text: &str) -> Option<String> {
+    let t = text.trim();
+    if t.eq_ignore_ascii_case("ping") {
+        return Some("pong".to_string());
+    }
+    let mut v: Value = serde_json::from_str(t).ok()?;
+    if v.get("type").and_then(|x| x.as_str()) != Some("ping") {
+        return None;
+    }
+    v["type"] = json!("pong");
+    Some(v.to_string())
+}
 
 /// Accept clients and forward every hub event as a text WebSocket frame.
 pub async fn run_client_server(
@@ -47,6 +63,13 @@ pub async fn run_client_server(
                             Some(Ok(Message::Ping(data))) => {
                                 if sink.send(Message::Pong(data)).await.is_err() {
                                     break;
+                                }
+                            }
+                            Some(Ok(Message::Text(text))) => {
+                                if let Some(pong) = app_pong(&text) {
+                                    if sink.send(Message::Text(pong.into())).await.is_err() {
+                                        break;
+                                    }
                                 }
                             }
                             Some(Ok(Message::Close(_))) | None => break,

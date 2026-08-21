@@ -12,6 +12,22 @@ clients. No trades. No timestamps in the payload.
 - `exch` — `binance` | `bybit` | `okx` | `bitget` | `kucoin`
 - `bid` / `ask` — best prices
 
+## Latency ping
+
+Client → server:
+
+```json
+{"type":"ping","t":1710000000123}
+```
+
+Server replies immediately (other fields echoed):
+
+```json
+{"type":"pong","t":1710000000123}
+```
+
+Plain text `ping` → `pong` also works. Use RTT = local_now − `t` (or wall time around send/receive).
+
 ## Feeds (spot only)
 
 | Exchange | L1 stream |
